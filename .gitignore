@@ -1,0 +1,10 @@
+# Compiled files: Java makes them again from the .java files
+*.class
+out/
+
+# Database drivers: downloaded, not our code
+lib/*.jar
+
+# Local files that could hold a password
+*.local.properties
+.env
