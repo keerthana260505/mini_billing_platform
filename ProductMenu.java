@@ -1,16 +1,14 @@
 import java.math.BigDecimal; // stores decimal money exactly
-import java.math.RoundingMode; // says how to round
-import java.util.HashMap; // stores key -> value pairs
-import java.util.Map; // interface that HashMap implements
+import java.util.List; // a list of products
 import java.util.Scanner; // reads keyboard input
 
-public class ProductMenu { // handles everything about products
+public class ProductMenu { // asks questions and shows answers about products
     private final Scanner scanner; // the keyboard reader, given to us by BillingApp
-    private final Map<Integer, Product> products = new HashMap<>(); // ID -> Product
-    private int nextId = 1; // ID for the next product
+    private final ProductService products; // the rules and the saved products
 
-    public ProductMenu(Scanner scanner) { // constructor: receives the shared scanner
+    public ProductMenu(Scanner scanner, ProductService products) { // constructor
         this.scanner = scanner;
+        this.products = products;
     }
 
     public void show() { // shows the product menu until "0. Back"
@@ -21,61 +19,95 @@ public class ProductMenu { // handles everything about products
             System.out.println("--- PRODUCTS ---");
             System.out.println("1. Add");
             System.out.println("2. View all");
+            System.out.println("3. Update");
+            System.out.println("4. Delete");
             System.out.println("0. Back");
             String choice = ask("Choose: ");
 
-            switch (choice) {
-                case "1" -> add();
-                case "2" -> viewAll();
-                case "0" -> open = false;
-                default -> System.out.println("Invalid choice");
+            try {
+                switch (choice) {
+                    case "1" -> add();
+                    case "2" -> viewAll();
+                    case "3" -> update();
+                    case "4" -> delete();
+                    case "0" -> open = false;
+                    default -> System.out.println("Invalid choice");
+                }
+            } catch (NumberFormatException e) { // the price or ID was not a number
+                System.out.println("Please enter a number");
+            } catch (IllegalArgumentException e) { // a rule was broken
+                System.out.println(e.getMessage());
             }
         }
     }
 
     private void add() { // CREATE
         String name = ask("Product name: ");
-        if (name.isEmpty()) {
-            System.out.println("Name is required");
-            return; // stop here, nothing is saved
-        }
+        BigDecimal price = new BigDecimal(ask("Price: ")); // "abc" throws NumberFormatException
 
-        BigDecimal price;
-        try {
-            // new BigDecimal("abc") throws NumberFormatException
-            price = new BigDecimal(ask("Price: ")).setScale(2, RoundingMode.HALF_UP);
-        } catch (NumberFormatException e) {
-            System.out.println("Price must be a number");
-            return;
-        }
-        if (price.signum() <= 0) { // signum: -1 negative, 0 zero, 1 positive
-            System.out.println("Price must be more than 0");
-            return;
-        }
-
-        Product product = new Product(nextId, name, price); // create the object
-        products.put(nextId, product); // store it in the map under its ID
-        nextId++; // the next product gets a new ID
+        Product product = products.add(name, price); // check the rules, then save
         System.out.println("Product added:");
         print(product);
     }
 
-    public void viewAll() { // public, because OrderMenu shows the products too
-        if (products.isEmpty()) {
+    public void viewAll() { // READ. Public, because OrderMenu shows the products too
+        List<Product> all = products.findAll();
+        if (all.isEmpty()) {
             System.out.println("No products yet");
             return;
         }
-        for (Product product : products.values()) {
+        for (Product product : all) {
             print(product);
         }
     }
 
+    private void update() { // UPDATE
+        Product product = choose();
+        if (product == null) {
+            return;
+        }
+        String name = ask("New name (Enter to keep): ");
+        String priceText = ask("New price (Enter to keep): ");
+        BigDecimal price = priceText.isEmpty() ? null : new BigDecimal(priceText); // null = keep
+
+        Product updated = products.update(product, name, price);
+        System.out.println("Product updated:");
+        print(updated);
+    }
+
+    private void delete() { // DELETE
+        Product product = choose();
+        if (product == null) {
+            return;
+        }
+        String answer = ask("Delete " + product.getName() + "? (yes/no): ");
+        if (answer.equalsIgnoreCase("yes")) {
+            products.delete(product); // refused if the product is in an order
+            System.out.println("Product deleted");
+        } else {
+            System.out.println("Cancelled");
+        }
+    }
+
+    private Product choose() { // shows the products and asks for an ID
+        if (isEmpty()) {
+            System.out.println("No products yet");
+            return null;
+        }
+        viewAll();
+        Product product = findById(Integer.parseInt(ask("Product ID: ")));
+        if (product == null) {
+            System.out.println("No product with that ID");
+        }
+        return product;
+    }
+
     public boolean isEmpty() { // true if no product has been added
-        return products.isEmpty();
+        return products.findAll().isEmpty();
     }
 
     public Product findById(int id) { // returns null if the ID does not exist
-        return products.get(id);
+        return products.findById(id);
     }
 
     private String ask(String question) { // prints a question and reads the answer

@@ -1,4 +1,3 @@
-import java.util.ArrayList; // growable list
 import java.util.List; // interface that ArrayList implements
 import java.util.Scanner; // reads keyboard input
 
@@ -6,13 +5,14 @@ public class OrderMenu { // creates orders and prints their invoices
     private final Scanner scanner;
     private final CustomerMenu customerMenu; // used to choose the customer
     private final ProductMenu productMenu; // used to find the products
-    private final List<Invoice> invoices = new ArrayList<>(); // every invoice created
-    private int nextId = 1; // ID for the next order
+    private final OrderService orders; // the rules and the saved orders
 
-    public OrderMenu(Scanner scanner, CustomerMenu customerMenu, ProductMenu productMenu) {
+    public OrderMenu(Scanner scanner, CustomerMenu customerMenu, ProductMenu productMenu,
+                     OrderService orders) {
         this.scanner = scanner;
         this.customerMenu = customerMenu;
         this.productMenu = productMenu;
+        this.orders = orders;
     }
 
     public void show() { // shows the order menu until "0. Back"
@@ -45,7 +45,7 @@ public class OrderMenu { // creates orders and prints their invoices
             return;
         }
 
-        Order order = new Order(nextId, customer); // an order with no items yet
+        Order order = new Order(0, customer); // 0 = not saved yet, the database gives the real ID
         productMenu.viewAll(); // show what can be bought
 
         while (true) { // keep adding items until the user types 0
@@ -69,16 +69,15 @@ public class OrderMenu { // creates orders and prints their invoices
 
         if (order.getItems().isEmpty()) { // nothing was added
             System.out.println("Order cancelled: no items");
-            return; // nextId is not used up
+            return; // nothing is saved
         }
 
-        Invoice invoice = new Invoice(order); // works out subtotal, tax and total
-        invoices.add(invoice); // keep it, so we can view it later
-        nextId++;
+        Invoice invoice = orders.placeOrder(order); // work out the tax, then save everything
         invoice.print();
     }
 
     private void viewAll() {
+        List<Invoice> invoices = orders.findAllInvoices(); // read them from the database
         if (invoices.isEmpty()) {
             System.out.println("No invoices yet");
             return;
